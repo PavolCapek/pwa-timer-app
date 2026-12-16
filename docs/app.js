@@ -1,4 +1,5 @@
 import { Session, clock, duration, fields, defaults, warnings } from './timer.js'
+import { updates } from './updates.js'
 import { Sounds } from './audio.js'
 import { load, store } from './storage.js'
 
@@ -18,7 +19,11 @@ function notice(text) {
   box.hidden = !text
 }
 
-function persist() { return store(state, notice) }
+let unsaved = false
+function persist() {
+  unsaved = !store(state, notice)
+  return !unsaved
+}
 function selected() { return state.workouts[state.selected] }
 function dirty() {
   const original = selected()?.settings || defaults
@@ -270,7 +275,14 @@ function soundOptions() {
   for (const button of panel.querySelectorAll('[data-test]')) button.onclick = () => preview(button)
 }
 
-$('sounds').onclick = $('pattern').onclick = soundOptions
+$('pattern').onclick = soundOptions
+$('settings').onclick = () => {
+  openSheet('Settings')
+  panel.append($('settingsPanel').content.cloneNode(true))
+  $('level').textContent = state.volume + '%  ›'
+  $('openSounds').onclick = soundOptions
+  updater.render()
+}
 sheet.onclose = () => {
   if (sheet.open) return
   if (previewTimer) endPreview()
@@ -320,7 +332,8 @@ function controls() {
   $('active').hidden = !session
   $('setup').hidden = !!session
   $('library').disabled = !!session
-  $('sounds').hidden = !!session
+  $('settings').hidden = !!session
+  updater.render()
   $('remaining').hidden = !session || completed
   $('start').disabled = !!session && !completed
   $('start').classList.toggle('primary', !$('start').disabled)
@@ -419,6 +432,12 @@ document.addEventListener('visibilitychange', () => {
 if (!navigator.audioSession || !state.verified) state.lower = false
 for (const [key, config] of Object.entries(fields)) makeField(key, config)
 updateSetup()
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => notice('Connect to the internet to enable offline use.'))
-}
+const updater = updates({
+  idle: () => !session || completed,
+  prepare: () => {
+    if (unsaved && !persist()) return false
+    $('start').disabled = true
+    return true
+  },
+  restore: controls
+})

@@ -55,7 +55,7 @@ header { padding-bottom: 8px; border-bottom: 1px solid var(--line); gap: 12px }
 #library:disabled i { display: none }
 #name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .chevron { width: 10px; height: 10px; flex: none; transform: translateY(-2px) rotate(45deg); border: solid var(--lime); border-width: 0 2px 2px 0 }
-#sounds,#remaining { flex: none; gap: 7px; font-size: .96rem; font-weight: 650 }
+#settings,#remaining { flex: none; gap: 7px; font-size: .96rem; font-weight: 650 }
 #setup,#active { flex: 1; gap: 14px }
 .label,#setup h2,h3 { color: var(--muted); font-size: .77rem; text-transform: uppercase; font-weight: 710; letter-spacing: .14em }
 #duration { font-size: clamp(38px, 13vw, 56px); font-weight: 720; line-height: 1.12; letter-spacing: -.045em }
@@ -156,4 +156,18 @@ summary { line-height: 44px; margin-top: 8px; font-size: .94rem }
   .track { height: 6px; margin-top: 5px }
   #blockBar { margin-bottom: 8px }
   #phase { font-size: 17px }
+}
+#panel #openSounds { width: 100%; justify-content: space-between; padding: 0; background: none; color: inherit; text-align: left }
+#level { color: var(--lime); flex: none }
+.info { padding: 11px 0; border-bottom: 1px solid var(--line) }
+#checked { color: var(--muted); text-align: right }
+#panel #updateStatus { text-align: center; margin-bottom: 0 }
+#updateBanner { background: #203328; border: 1px solid #435839; padding: 0 0 0 13px; font-size: .91rem; border-radius: 14px }
+#applyUpdate { padding: 0 13px }
+main:has(#updateBanner:not([hidden])) { gap: 8px }
+@media (max-height: 640px) {
+  main:has(#updateBanner:not([hidden])) #setup { gap: 2px }
+  main:has(#updateBanner:not([hidden])) { gap: 3px; padding-block: 4px }
+  main:has(#updateBanner:not([hidden])) .field { min-height: 45px }
+  main:has(#updateBanner:not([hidden])) #duration { font-size: 27px }
 }

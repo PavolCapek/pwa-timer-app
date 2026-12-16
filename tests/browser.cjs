@@ -8,9 +8,9 @@ const types = { js: 'text/javascript', css: 'text/css', html: 'text/html', png: 
 let old = false, offline = false
 const server = http.createServer((req, res) => {
   if (offline) return req.socket.destroy()
-  const match = req.url.match(/^\/pwa-timer-app\/([a-z0-9.]+)?$/)
+  const match = req.url.split("?")[0].match(/^\/pwa-timer-app\/([a-z0-9.]+)?$/)
   if (!match) return res.writeHead(404).end()
-  const file = 'docs/' + (match[1] || 'index.html')
+  const file = (old ? 'docs/' : 'dist/') + (match[1] || 'index.html')
   if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return res.writeHead(404).end()
   const data = old ? execFileSync('git', ['show', '7adfcb4:' + file]) : fs.readFileSync(file)
   res.writeHead(200, { 'Content-Type': types[file.split('.').pop()], 'Cache-Control': 'no-cache' })
@@ -110,7 +110,12 @@ async function exercise(engine, url, upgrade) {
     await input('ready',0)
     await input('blocks',2)
     assert.equal(await text('#duration'), '00:11')
-    await tap('#sounds')
+    await tap('#settings')
+    await page.waitForFunction(() => !document.getElementById('checkUpdate').disabled)
+    assert.match(await text('#version'), /^\d+\.\d+\.\d+$/)
+    await tap('#checkUpdate')
+    await page.waitForFunction(() => document.getElementById('updateStatus').textContent.includes('up to date'))
+    await tap('#openSounds')
     await tap('[data-test=gong]')
     await tap('[name=pattern][value=split]')
     await tap('[data-test=split]')
@@ -139,8 +144,8 @@ async function exercise(engine, url, upgrade) {
     await page.getByText('Intervals', { exact: false }).first().tap()
     assert.equal(await text('#name'), 'Intervals')
     assert(await page.evaluate(async () => {
-      const cache = await caches.open('pwa-timer-app-v2')
-      return (await cache.keys()).length === 10 && !(await caches.has('pwa-timer-app-v1'))
+      const cache = await caches.open('pwa-timer-app-' + document.querySelector('meta[name=app-version]').content)
+      return (await cache.keys()).length === 11 && !(await caches.has('pwa-timer-app-v1'))
     }))
     if (upgrade) offline = true
     else if (engine === chromium) await page.context().setOffline(true)
@@ -198,6 +203,7 @@ async function exercise(engine, url, upgrade) {
 ;(async () => {
   let url = process.argv[2]
   if (!url) {
+    execFileSync(process.execPath, ['scripts/build.js'])
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
     url = 'http://127.0.0.1:' + server.address().port + '/pwa-timer-app/'
   }
