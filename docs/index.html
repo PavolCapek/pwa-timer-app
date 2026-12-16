@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11181c">
+<title>Tap Counter</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="180.png">
+<link rel="icon" href="192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11181c;color:#f5f8ed;font:17px system-ui;text-align:center}
+main{min-height:100vh;min-height:100svh;padding:calc(24px + env(safe-area-inset-top)) 12px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:22px}
+h1{font-size:20px;letter-spacing:-.6px;margin:0}
+b{color:#c3fa70;letter-spacing:-2px;margin-right:8px}
+output{display:block;font:bold min(35vw,19svh,148px)/1 system-ui;letter-spacing:-.065em;padding-right:.065em;font-variant-numeric:tabular-nums}
+small{display:block;color:#aab8bc;letter-spacing:3px;font-size:12px;margin-top:12px}
+button{font:600 17px system-ui;color:inherit;background:#243035;border:none;border-radius:99px;min-height:50px;padding:0 24px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.96)}
+#add{width:min(65vw,34svh,280px);aspect-ratio:1;border-radius:50%;background:#c3fa70;color:#11181c;box-shadow:0 0 0 8px #11181c,0 0 0 10px #39483d;display:grid;place-items:center;margin:14px}
+nav{display:flex;gap:12px}
+button:disabled{opacity:.45}
+p{margin:10px 0 0;font-size:13px;color:#aab8bc}
+</style>
+</head>
+<body>
+<main>
+<h1><b aria-hidden="true"><svg width="22" height="16" viewBox="0 0 22 16"><path d="M3 0v16M8 0v16M13 0v16M18 0v16M0 14L22 2" stroke="currentColor" stroke-width="2"/></svg></b> Tap Counter</h1>
+<section><output id="count">0</output><small>TAPS</small></section>
+<button id="add" aria-label="Add one"><svg width="48%" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 10V90M10 50H90" stroke="currentColor" stroke-width="10" stroke-linecap="round"/></svg></button>
+<footer><nav><button id="minus" aria-label="Subtract one">− 1</button><button id="reset">Reset</button></nav>
+<p id="status" role="status">Saving on this device</p></footer>
+</main>
+<script>
+const display = document.querySelector('output')
+const minus = document.querySelector('#minus')
+const reset = document.querySelector('#reset')
+const message = document.querySelector('#status')
+let value = 0
+try { value = Number(localStorage.getItem('tap-counter')) || 0 } catch {}
+function render() {
+  display.textContent = value
+  display.style.fontSize = 'min(' + Math.min(35,135/String(value).length) + 'vw,19svh,148px)'
+  minus.disabled = reset.disabled = !value
+}
+function change(next) {
+  value = Math.max(0,next)
+  render()
+  try {
+    localStorage.setItem('tap-counter',value)
+    message.textContent = 'Saved on this device'
+  } catch { message.textContent = 'Storage unavailable · count may be lost' }
+}
+document.querySelector('#add').onclick = () => change(value+1)
+minus.onclick = () => change(value-1)
+reset.onclick = () => { if(confirm('Reset the count to zero?')) change(0) }
+change(value)
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js')
+</script>
+</body>
+</html>
