@@ -1,62 +1,85 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#11181c">
-<title>Tap Counter</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="180.png">
-<link rel="icon" href="192.png">
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#11181c;color:#f5f8ed;font:17px system-ui;text-align:center}
-main{min-height:100vh;min-height:100svh;padding:calc(24px + env(safe-area-inset-top)) 12px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:22px}
-h1{font-size:20px;letter-spacing:-.6px;margin:0}
-b{color:#c3fa70;letter-spacing:-2px;margin-right:8px}
-output{display:block;font:bold min(35vw,19svh,148px)/1 system-ui;letter-spacing:-.065em;padding-right:.065em;font-variant-numeric:tabular-nums}
-small{display:block;color:#aab8bc;letter-spacing:3px;font-size:12px;margin-top:12px}
-button{font:600 17px system-ui;color:inherit;background:#243035;border:none;border-radius:99px;min-height:50px;padding:0 24px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-button:active{transform:scale(.96)}
-#add{width:min(65vw,34svh,280px);aspect-ratio:1;border-radius:50%;background:#c3fa70;color:#11181c;box-shadow:0 0 0 8px #11181c,0 0 0 10px #39483d;display:grid;place-items:center;margin:14px}
-nav{display:flex;gap:12px}
-button:disabled{opacity:.45}
-p{margin:10px 0 0;font-size:13px;color:#aab8bc}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101815">
+  <title>Gym Timer</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="180.png">
+  <link rel="icon" href="192.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
 </head>
 <body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="playIcon" viewBox="0 0 20 20"><path d="M4 3Q4 1 6 2L18 9Q19 10 18 11L6 18Q4 19 4 17Z"/></symbol>
+  <symbol id="pauseIcon" viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="12" y="2" width="5" height="16" rx="1"/></symbol>
+  <symbol id="stopIcon" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="2"/></symbol>
+  <symbol id="waves" viewBox="0 0 20 20"><path d="M2 9v3m4-7v10m4-13v16m4-12v8m4-6v4" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></symbol>
+</svg>
 <main>
-<h1><b aria-hidden="true"><svg width="22" height="16" viewBox="0 0 22 16"><path d="M3 0v16M8 0v16M13 0v16M18 0v16M0 14L22 2" stroke="currentColor" stroke-width="2"/></svg></b> Tap Counter</h1>
-<section><output id="count">0</output><small>TAPS</small></section>
-<button id="add" aria-label="Add one"><svg width="48%" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 10V90M10 50H90" stroke="currentColor" stroke-width="10" stroke-linecap="round"/></svg></button>
-<footer><nav><button id="minus" aria-label="Subtract one">− 1</button><button id="reset">Reset</button></nav>
-<p id="status" role="status">Saving on this device</p></footer>
+  <header>
+    <button id="library"><span id="name"></span><i class="chevron"></i></button>
+    <button id="sounds"><svg aria-hidden="true"><use href="#waves"/></svg>Sounds</button>
+    <span id="remaining" hidden></span>
+  </header>
+  <section id="setup">
+    <div class="row">
+      <div><span class="label">Session time</span><div id="duration"></div></div>
+      <div class="actions"><button id="save" hidden>Save</button><button id="saveAs">Save as…</button></div>
+    </div>
+    <div id="block"><h2>One block</h2></div>
+    <div id="session"><h2>Session</h2></div>
+    <button id="pattern" class="row divided"><span>End beeps</span><strong id="patternName"></strong></button>
+  </section>
+  <section id="active" hidden>
+    <div id="progress">
+      <div class="row"><span class="label">Block</span><b id="blockCount"></b></div>
+      <div class="track" id="blockBar"></div>
+      <div class="row"><span class="label">Rep</span><b id="repCount"></b></div>
+      <div class="track" id="repBar"></div>
+    </div>
+    <div id="focus">
+      <h1 id="phase" aria-live="polite"></h1>
+      <div id="time" role="timer"></div>
+      <div id="rail"><div id="fill"></div></div>
+    </div>
+    <div class="row divided"><span id="nextLabel">Up next</span><b id="next"></b></div>
+  </section>
+  <p id="notice" role="status" hidden></p>
+  <footer>
+    <button id="start" class="primary"><svg aria-hidden="true"><use href="#playIcon"/></svg><span>Start</span></button>
+    <button id="pause" disabled><svg aria-hidden="true"><use href="#pauseIcon"/></svg><span>Pause</span></button>
+    <button id="stop" disabled><svg aria-hidden="true"><use href="#stopIcon"/></svg><span>Stop</span></button>
+  </footer>
 </main>
-<script>
-const display = document.querySelector('output')
-const minus = document.querySelector('#minus')
-const reset = document.querySelector('#reset')
-const message = document.querySelector('#status')
-let value = 0
-try { value = Number(localStorage.getItem('tap-counter')) || 0 } catch {}
-function render() {
-  display.textContent = value
-  display.style.fontSize = 'min(' + Math.min(35,135/String(value).length) + 'vw,19svh,148px)'
-  minus.disabled = reset.disabled = !value
-}
-function change(next) {
-  value = Math.max(0,next)
-  render()
-  try {
-    localStorage.setItem('tap-counter',value)
-    message.textContent = 'Saved on this device'
-  } catch { message.textContent = 'Storage unavailable · count may be lost' }
-}
-document.querySelector('#add').onclick = () => change(value+1)
-minus.onclick = () => change(value-1)
-reset.onclick = () => { if(confirm('Reset the count to zero?')) change(0) }
-change(value)
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js')
-</script>
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <div class="row"><h2 id="sheetTitle"></h2><button id="close">Done</button></div>
+  <div id="panel"></div>
+</dialog>
+<template id="audioPanel">
+  <section class="options">
+    <div class="row"><b>Workout start</b><button data-test="gong">▶ Gong</button></div>
+    <h3>End beeps</h3>
+    <div class="row"><label><input type="radio" name="pattern" value="five">Last 5 seconds</label><button data-test="five" aria-label="Preview last 5 seconds">▶</button></div>
+    <div class="row"><label><input type="radio" name="pattern" value="split">10 and 5 seconds</label><button data-test="split" aria-label="Preview 10 and 5 seconds">▶</button></div>
+    <div class="row"><label for="volume"><b>Cue volume</b></label><output id="percent" for="volume"></output></div>
+    <input id="volume" type="range" min="0" max="100">
+    <h3>Background music</h3>
+    <div id="music">
+      <label><input type="radio" name="mix" value="keep">Keep music volume</label>
+      <label id="lowerChoice" hidden><input type="radio" name="mix" value="lower">Lower during cues</label>
+    </div>
+    <button class="wide" data-test="all">▶ Test sounds</button>
+    <details id="lowerTest">
+      <summary>Test music lowering</summary>
+      <p>Play music first. Compare both cues and listen for the music to dip briefly during the second one.</p>
+      <div class="row"><button data-test="normal">1. Normal</button><button data-test="lower">2. Lower</button></div>
+      <button id="verified" class="wide" disabled>Music dipped and returned</button>
+    </details>
+    <p id="soundStatus" role="status"></p>
+  </section>
+</template>
 </body>
 </html>

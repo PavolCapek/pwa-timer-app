@@ -1,0 +1,170 @@
+const { chromium, webkit } = require('playwright')
+const assert = require('node:assert/strict')
+const http = require('node:http')
+const fs = require('node:fs')
+const { execFileSync } = require('node:child_process')
+
+const types = { js: 'text/javascript', css: 'text/css', html: 'text/html', png: 'image/png', webmanifest: 'application/manifest+json' }
+let old = false, offline = false
+const server = http.createServer((req, res) => {
+  if (offline) return req.socket.destroy()
+  const match = req.url.match(/^\/pwa-timer-app\/([a-z0-9.]+)?$/)
+  if (!match) return res.writeHead(404).end()
+  const file = 'docs/' + (match[1] || 'index.html')
+  if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return res.writeHead(404).end()
+  const data = old ? execFileSync('git', ['show', '7adfcb4:' + file]) : fs.readFileSync(file)
+  res.writeHead(200, { 'Content-Type': types[file.split('.').pop()], 'Cache-Control': 'no-cache' })
+  res.end(data)
+})
+
+async function exercise(engine, url, upgrade) {
+  const browser = await engine.launch()
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+    const errors = []
+    page.on('pageerror', e => { errors.push(e.message); console.error(e.message) })
+    page.setDefaultTimeout(6000)
+    const tap = selector => page.tap(selector)
+    const text = selector => page.textContent(selector)
+    const input = async (id, value) => {
+      await page.fill('#' + id, String(value))
+      await page.press('#' + id, 'Enter')
+    }
+    const ready = () => page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    offline = false
+    old = upgrade
+    await page.goto(url)
+    await ready()
+    if (upgrade) {
+      await tap('#add')
+      old = false
+      await page.evaluate(async () => {
+        const updated = new Promise((resolve, reject) => {
+          navigator.serviceWorker.addEventListener('controllerchange', () => resolve(true), { once: true })
+          setTimeout(() => reject(new Error('Update timed out')), 12000)
+        })
+        await (await navigator.serviceWorker.ready).update()
+        return updated
+      })
+      await ready()
+      await page.reload()
+      assert.equal(await page.evaluate(() => localStorage.getItem('tap-counter')), '1')
+    }
+    assert.equal(await page.title(), 'Gym Timer')
+    assert.equal(await text('#duration'), '25:10')
+    // Render the actual cue waveforms without a speaker or a microphone.
+    const signals = await page.evaluate(async () => {
+      const { Sounds } = await import('./audio.js')
+      const audio = new Sounds(message => { throw Error(message) })
+      audio.ctx = new OfflineAudioContext(1, 4 * 44100, 44100)
+      audio.master = audio.ctx.createGain()
+      audio.master.connect(audio.ctx.destination)
+      audio.volume(100)
+      audio.play('gong')
+      audio.play('short', 1900)
+      audio.play('long', 2500)
+      const pcm = (await audio.ctx.startRendering()).getChannelData(0)
+      return [0, 1.9, 2.5].map(t => {
+        const samples = pcm.slice(t * 44100, (t + 1) * 44100)
+        return Array.from(samples).reduce((max, v) => Math.max(max, Math.abs(v)), 0)
+      })
+    })
+    assert(signals.every(peak => peak > .05 && peak < 1), 'Expected audible, unclipped samples')
+    await tap('#start')
+    assert.equal(await text('#phase'), 'Get ready')
+    page.once('dialog', d => d.accept())
+    await tap('#stop')
+    for (const [width, height] of [[320,568],[375,667],[390,844]]) {
+      await page.setViewportSize({ width, height })
+      const size = await page.evaluate(() => [document.body.scrollWidth, document.body.scrollHeight, document.getElementById('notice').textContent])
+      assert(size[0] <= width && size[1] <= height, width + 'x' + height + ' overflow ' + size)
+    }
+    await tap('[aria-label="Increase Repetitions"]')
+    assert.equal(await text('#duration'), '28:10')
+    await input('reps',2)
+    await input('work',2)
+    await input('rest',1)
+    await input('gap',1)
+    await input('ready',0)
+    await input('blocks',2)
+    assert.equal(await text('#duration'), '00:11')
+    await tap('#sounds')
+    await tap('[data-test=gong]')
+    await tap('[name=pattern][value=split]')
+    await tap('[data-test=split]')
+    await tap('#close')
+    await tap('#saveAs')
+    await page.fill('#panel input','Intervals')
+    await tap('#panel .primary')
+    assert.equal(await text('#name'), 'Intervals')
+    await tap('#library')
+    await tap('.choice:first-child')
+    assert.equal(await text('#name'), 'Full body')
+    await tap('#library')
+    await tap('[aria-label="Manage Intervals"]')
+    await page.getByText('Duplicate', { exact: true }).tap()
+    await tap('#panel .primary')
+    assert.equal(await text('#name'), 'Intervals copy')
+    await tap('#library')
+    await tap('[aria-label="Manage Intervals copy"]')
+    await page.getByText('Rename', { exact: true }).tap()
+    await page.fill('#panel input', 'Extra')
+    await tap('#panel .primary')
+    await tap('[aria-label="Manage Extra"]')
+    page.once('dialog', d => d.accept())
+    await tap('#panel .danger')
+    await tap('#library')
+    await page.getByText('Intervals', { exact: false }).first().tap()
+    assert.equal(await text('#name'), 'Intervals')
+    assert(await page.evaluate(async () => {
+      const cache = await caches.open('pwa-timer-app-v2')
+      return (await cache.keys()).length === 10 && !(await caches.has('pwa-timer-app-v1'))
+    }))
+    if (upgrade) offline = true
+    else if (engine === chromium) await page.context().setOffline(true)
+    else await page.context().route('**/*', route => route.abort())
+    await page.reload()
+    assert.equal(await text('#name'), 'Intervals')
+    assert.equal(await text('#patternName'), '10 and 5 sec')
+    await tap('[aria-label="Increase Work"]')
+    await tap('#save')
+    await page.reload()
+    assert.equal(await text('#duration'), '00:15')
+    await tap('[aria-label="Decrease Work"]')
+    await tap('#start')
+    await tap('#pause')
+    const frozen = await text('#time')
+    await page.waitForTimeout(1100)
+    assert.equal(await text('#time'), frozen)
+    await tap('#pause')
+    page.once('dialog', d => d.dismiss())
+    await tap('#stop')
+    assert.equal(await text('#phase'), 'Work')
+    page.once('dialog', d => d.accept())
+    await tap('#stop')
+    await tap('#start')
+    for (const phase of ['Rest','Work','Block break','Work','Rest','Work','Complete']) {
+      await page.waitForFunction(name => document.getElementById('phase').textContent === name, phase)
+    }
+    assert.equal(await text('#time'), '00:11')
+    await tap('#start')
+    assert.equal(await text('#phase'), 'Work')
+    await tap('#pause')
+    page.once('dialog', d => d.accept())
+    await tap('#stop')
+    assert(await page.isVisible('#setup'))
+    assert.deepEqual(errors, [])
+    console.log(engine.name(), url, upgrade ? 'upgrade + offline' : 'offline', 'PASS')
+  } finally { await browser.close() }
+}
+
+;(async () => {
+  let url = process.argv[2]
+  if (!url) {
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    url = 'http://127.0.0.1:' + server.address().port + '/pwa-timer-app/'
+  }
+  try {
+    for (const engine of [chromium, webkit]) await exercise(engine, url, !process.argv[2])
+  } finally { server.close() }
+})().catch(err => { console.error(err); process.exitCode = 1 })

@@ -1,11 +1,11 @@
 {
-  "name": "Tap Counter",
-  "short_name": "Counter",
+  "name": "Gym Timer",
+  "short_name": "Gym Timer",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "theme_color": "#11181c",
-  "background_color": "#11181c",
+  "theme_color": "#101815",
+  "background_color": "#101815",
   "icons": [
     {"src":"192.png","sizes":"192x192","type":"image/png"},
     {"src":"512.png","sizes":"512x512","type":"image/png"}
