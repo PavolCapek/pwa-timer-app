@@ -1,6 +1,6 @@
 import { Session, clock, duration, fields, defaults, warnings } from './timer.js'
 import { updates } from './updates.js'
-import { Sounds } from './audio.js'
+import { Sounds, gongs, beeps } from './audio.js'
 import { load, store } from './storage.js'
 
 const $ = id => document.getElementById(id)
@@ -8,7 +8,7 @@ const main = document.querySelector('main')
 const sheet = $('sheet')
 const panel = $('panel')
 const state = load(notice)
-const audio = new Sounds(notice)
+const audio = new Sounds(notice, state)
 let session, tick, wakeLock, previewTimer
 let completed = false
 let wakePending = false
@@ -207,8 +207,8 @@ function endPreview() {
   }
 }
 
-function preview(button) {
-  const stop = button.classList.contains('playing')
+function preview(button, replay = false) {
+  const stop = !replay && button.classList.contains('playing')
   endPreview()
   if (stop) return
   const test = button.dataset.test
@@ -218,6 +218,7 @@ function preview(button) {
   button.textContent = '■'
   button.classList.add('playing')
   let cues = [{ at: 0, sound: 'gong' }]
+  if (test === 'beep') cues = [{ at: 0, sound: 'short' }, { at: 450, sound: 'long' }]
   if (test === 'five' || test === 'split') cues = warnings(test, test === 'five' ? 6 : 11)
   if (test === 'all') cues.push({ at: 1650, sound: 'short' }, { at: 2200, sound: 'long' })
   const start = performance.now() - cues[0].at
@@ -242,6 +243,16 @@ function preview(button) {
 function soundOptions() {
   openSheet('Sounds')
   panel.append($('audioPanel').content.cloneNode(true))
+  for (const [key, choices] of [['gong', gongs], ['beep', beeps]]) {
+    const select = $(key)
+    for (const [id, choice] of Object.entries(choices)) select.add(new Option(choice.name, id))
+    select.value = state[key]
+    select.onchange = () => {
+      state[key] = select.value
+      persist()
+      preview(panel.querySelector('[data-test=' + key + ']'), true)
+    }
+  }
   for (const radio of panel.querySelectorAll('[name=pattern]')) {
     radio.checked = state.draft.pattern === radio.value
     radio.onchange = () => { endPreview(); change('pattern', radio.value) }

@@ -1,3 +1,4 @@
+import { gongs, beeps } from './audio.js'
 import { defaults, fields } from './timer.js'
 
 const key = 'gym-timer.v1'
@@ -18,6 +19,9 @@ export function load(onError) {
           !Number.isInteger(state.volume) || state.volume < 0 || state.volume > 100) {
         throw new Error('Invalid settings')
       }
+      // Workouts saved before sound selection have neither preference.
+      if (!Object.hasOwn(gongs, state.gong)) state.gong = 'classic'
+      if (!Object.hasOwn(beeps, state.beep)) state.beep = 'classic'
       return state
     }
   } catch {
@@ -25,7 +29,7 @@ export function load(onError) {
   }
   return {
     workouts: [{ name: 'Full body', settings: { ...defaults } }],
-    selected: 0, draft: { ...defaults }, volume: 80, lower: false
+    selected: 0, draft: { ...defaults }, volume: 80, lower: false, gong: 'classic', beep: 'classic'
   }
 }
 

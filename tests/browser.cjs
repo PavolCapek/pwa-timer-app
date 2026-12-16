@@ -76,22 +76,47 @@ async function exercise(engine, url, upgrade) {
     assert.equal(await text('#duration'), '25:10')
     // Render the actual cue waveforms without a speaker or a microphone.
     const signals = await page.evaluate(async () => {
-      const { Sounds } = await import('./audio.js')
-      const audio = new Sounds(message => { throw Error(message) })
-      audio.ctx = new OfflineAudioContext(1, 4 * 44100, 44100)
+      const { Sounds, gongs, beeps } = await import('./audio.js')
+      const preferences = {}
+      const audio = new Sounds(message => { throw Error(message) }, preferences)
+      const rate = 44100
+      const events = []
+      function schedule(type, delay) {
+        audio.play(type, delay)
+        events.push({ type, delay })
+      }
+      audio.ctx = new OfflineAudioContext(1, 16 * rate, rate)
       audio.master = audio.ctx.createGain()
       audio.master.connect(audio.ctx.destination)
       audio.volume(100)
-      audio.play('gong')
-      audio.play('short', 1900)
-      audio.play('long', 2500)
+      Object.keys(gongs).forEach((id, i) => {
+        preferences.gong = id
+        schedule('gong', i * 1800)
+      })
+      Object.keys(beeps).forEach((id, i) => {
+        preferences.beep = id
+        schedule('short', 9000 + i * 1300)
+        schedule('long', 9400 + i * 1300)
+      })
       const pcm = (await audio.ctx.startRendering()).getChannelData(0)
-      return [0, 1.9, 2.5].map(t => {
-        const samples = pcm.slice(t * 44100, (t + 1) * 44100)
-        return Array.from(samples).reduce((max, v) => Math.max(max, Math.abs(v)), 0)
+      return events.map(({ type, delay }, i) => {
+        const samples = pcm.subarray(delay * rate / 1000, (events[i + 1]?.delay ?? 16000) * rate / 1000)
+        let peak = 0, last = 0, crossings = 0
+        for (let j = 0; j < samples.length; j++) {
+          peak = Math.max(peak, Math.abs(samples[j]))
+          if (Math.abs(samples[j]) > .001) last = j / rate
+          if (samples[j] > 0 && samples[j - 1] <= 0) crossings++
+        }
+        return { type, peak, last, crossings }
       })
     })
-    assert(signals.every(peak => peak > .05 && peak < 1), 'Expected audible, unclipped samples')
+    for (const type of ['gong', 'short', 'long']) {
+      const voices = signals.filter(s => s.type === type)
+      assert.equal(new Set(voices.map(s => s.crossings)).size, 5, 'Expected distinct ' + type + ' sounds')
+      assert(voices.every(s => s.peak > .05 && s.peak < 1))
+      if (type === 'short') assert(voices.every(s => s.last < .18), 'Double beep must remain distinct')
+      if (type === 'long') assert(voices.every(s => s.last > .6))
+    }
     await tap('#start')
     assert.equal(await text('#phase'), 'Get ready')
     page.once('dialog', d => d.accept())
@@ -116,6 +141,15 @@ async function exercise(engine, url, upgrade) {
     await tap('#checkUpdate')
     await page.waitForFunction(() => document.getElementById('updateStatus').textContent.includes('up to date'))
     await tap('#openSounds')
+    assert.equal(await page.inputValue('#gong'), 'classic')
+    assert.equal(await page.inputValue('#beep'), 'classic')
+    await page.selectOption('#gong', 'bronze')
+    assert(await page.isVisible('[data-test=gong].playing'))
+    await page.selectOption('#beep', 'chirp')
+    assert(await page.isVisible('[data-test=beep].playing'))
+    assert(await page.isHidden('[data-test=gong].playing'))
+    await tap('[data-test=beep]')
+    assert(await page.isHidden('.playing'))
     await tap('[data-test=gong]')
     await tap('[name=pattern][value=split]')
     await tap('[data-test=split]')
@@ -164,6 +198,12 @@ async function exercise(engine, url, upgrade) {
     await page.reload()
     assert.equal(await text('#name'), 'Intervals')
     assert.equal(await text('#patternName'), '10 and 5 sec')
+    await tap('#pattern')
+    assert.equal(await page.inputValue('#gong'), 'bronze')
+    assert.equal(await page.inputValue('#beep'), 'chirp')
+    await tap('[data-test=all]')
+    assert(await page.isVisible('[data-test=all].playing'))
+    await tap('#close')
     await tap('[aria-label="Increase Work"]')
     await tap('#save')
     await page.reload()

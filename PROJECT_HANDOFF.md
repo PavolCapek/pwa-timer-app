@@ -3,6 +3,9 @@
 ## Purpose and deployment
 Gym Timer is an offline iPhone PWA at https://pavolcapek.github.io/pwa-timer-app/. GitHub Actions publishes dist/ from main using .github/workflows/pages.yml. Keep Pages in workflow mode, the same start URL and service worker scope. The previous timer is 1.0.0 (004281f). In-app updates start with 1.1.0.
 
+## Unreleased sound choices
+Keep feature/sound-choices off main until the user requests publication. The live release is 1.1.0. Sounds now offers five start gongs and five end beeps. Each selection previews automatically and is saved globally in gym-timer.v1. Missing or unknown gong/beep IDs fall back to classic. Timing remains per workout. Local Chromium and WebKit tests cover the synthesized waveforms, previews, switching workouts and offline retention. Physical iPhone listening remains unverified.
+
 ## Releases and updates
 - VERSION sets the base for a release series. Raise it for major/minor changes. The build counts subsequent first-parent commits touching docs/ or scripts/build.js as patch increments. Use a full clone. CI tests, builds, deploys to Pages and tags each successful release. Do not edit dist/ or manually bump the cache.
 - The build injects the version into HTML and the worker, which checks every app file against its SHA-256 digest before installing. Only legacy v1/v2 caches trigger immediate migration. Existing installations may need a second launch after fetching the first upgrade.

@@ -81,8 +81,17 @@
 </template>
 <template id="audioPanel">
   <section class="options">
-    <div class="row"><b>Workout start</b><button data-test="gong">▶ Gong</button></div>
-    <h3>End beeps</h3>
+    <div class="row tone">
+      <label for="gong">Start gong</label>
+      <select id="gong"></select>
+      <button data-test="gong" aria-label="Preview start gong">▶</button>
+    </div>
+    <div class="row tone">
+      <label for="beep">End beep</label>
+      <select id="beep"></select>
+      <button data-test="beep" aria-label="Preview short and long beeps">▶</button>
+    </div>
+    <h3>Beep timing</h3>
     <div class="row"><label><input type="radio" name="pattern" value="five">Last 5 seconds</label><button data-test="five" aria-label="Preview last 5 seconds">▶</button></div>
     <div class="row"><label><input type="radio" name="pattern" value="split">10 and 5 seconds</label><button data-test="split" aria-label="Preview 10 and 5 seconds">▶</button></div>
     <div class="row"><label for="volume"><b>Cue volume</b></label><output id="percent" for="volume"></output></div>

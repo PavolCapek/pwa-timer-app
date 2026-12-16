@@ -119,6 +119,19 @@ dialog h2 { overflow-wrap: anywhere }
 #panel .entry { border-bottom: 1px solid var(--line) }
 #panel input[type=text] { padding: 12px; border-radius: 10px; width: 100%; background: var(--button); border: 1px solid var(--line) }
 .options label { display: flex; gap: 10px; align-items: center; min-height: 48px; flex: 1 }
+.options .tone { margin: 6px 0 }
+.options .tone label { flex: 0 0 5.3em; font-weight: 630 }
+.tone select {
+  flex: 1; min-width: 0; height: 44px; padding: 0 8px;
+  color: var(--ink); background: var(--button); font: inherit; font-size: 16px;
+  border: 1px solid var(--line); border-radius: 12px; cursor: pointer
+}
+.options button[data-test] { min-width: 44px }
+@media (max-width: 355px) {
+  #panel .tone { gap: 5px }
+  .options .tone label { flex-basis: 5.3em; font-size: 15px; letter-spacing: -.02em }
+  .tone select { padding: 0 3px }
+}
 .options h3 { margin: 18px 0 4px }
 .options input[type=radio] { width: 21px; height: 21px; margin: 0 }
 #volume { width: 100%; margin: 0; height: 32px }
