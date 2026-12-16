@@ -18,7 +18,29 @@ const server = http.createServer((req, res) => {
 })
 
 async function exercise(engine, url, upgrade) {
-  const browser = await engine.launch()
+  // WebKit's offline emulation blocks navigation before the service worker.
+  // For the live site cut the HTTPS connection outside the browser instead.
+  const sockets = new Set()
+  let proxy
+  if (!upgrade && engine === webkit) {
+    const host = new URL(url).hostname
+    proxy = http.createServer()
+    proxy.on('connect', (request, client, head) => {
+      if (request.url !== host + ':443') return client.destroy()
+      const upstream = require('node:net').connect(443, host, () => {
+        client.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+        upstream.write(head)
+        client.pipe(upstream).pipe(client)
+      })
+      for (const socket of [client, upstream]) {
+        sockets.add(socket)
+        socket.on('error', () => socket.destroy())
+        socket.on('close', () => sockets.delete(socket))
+      }
+    })
+    await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve))
+  }
+  const browser = await engine.launch(proxy ? { proxy: { server: 'http://127.0.0.1:' + proxy.address().port } } : {})
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
     const errors = []
@@ -122,7 +144,18 @@ async function exercise(engine, url, upgrade) {
     }))
     if (upgrade) offline = true
     else if (engine === chromium) await page.context().setOffline(true)
-    else await page.context().route('**/*', route => route.abort())
+    else {
+      assert(sockets.size, 'WebKit did not connect through the test proxy')
+      proxy.close()
+      for (const socket of sockets) socket.destroy()
+      const connected = await page.evaluate(async () => {
+        try {
+          await fetch('/?network-check=' + Date.now(), { cache: 'no-store' })
+          return true
+        } catch { return false }
+      })
+      assert(!connected, 'Network remained available')
+    }
     await page.reload()
     assert.equal(await text('#name'), 'Intervals')
     assert.equal(await text('#patternName'), '10 and 5 sec')
@@ -155,7 +188,11 @@ async function exercise(engine, url, upgrade) {
     assert(await page.isVisible('#setup'))
     assert.deepEqual(errors, [])
     console.log(engine.name(), url, upgrade ? 'upgrade + offline' : 'offline', 'PASS')
-  } finally { await browser.close() }
+  } finally {
+    await browser.close()
+    if (proxy?.listening) proxy.close()
+    for (const socket of sockets) socket.destroy()
+  }
 }
 
 ;(async () => {
